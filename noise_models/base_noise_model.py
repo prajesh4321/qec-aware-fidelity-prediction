@@ -4,6 +4,7 @@ from qiskit_aer.noise import (
     NoiseModel,
     depolarizing_error,
     ReadoutError,
+    pauli_error
 )
 
 from typing import Optional, Dict
@@ -12,20 +13,30 @@ from typing import Optional, Dict
 class BaseNoiseModel(ABC):
     """Base class for hardware noise models."""
 
+    SINGLE_QUBIT_GATES = [
+        "x", "y", "z",
+        "h", "s", "sdg",
+        "sx", "sxdg",
+    ]
+
+    TWO_QUBIT_GATES = [
+        "cx", "cz", "swap",
+    ]
+
     def __init__(
         self,
         sq: Optional[float] = 0.0,
         tq: Optional[float] = 0.0,
-        ideal: Optional[float] = 0.0,
+        idle: Optional[float] = 0.0,
         measure: Optional[float] = 0.0,
         reset: Optional[float] = 0.0,
         crosstalk: Optional[float] = 0.0,
         leakage: Optional[float] = 0.0,
-        noisy_gates: Dict[str, float] = {},
+        noisy_gates: Optional[Dict[str, float]] = None,
     ):
         self.sq = sq
         self.tq = tq
-        self.ideal = ideal
+        self.idle = idle
         self.measure = measure
         self.reset = reset
         self.crosstalk = crosstalk
@@ -41,6 +52,8 @@ class BaseNoiseModel(ABC):
         self._add_two_qubit_error(noise_model)
         self._add_readout_error(noise_model)
         self._add_idle_error(noise_model)
+        self._add_reset_error(noise_model)
+        self._add_custom_gate_errors(noise_model)
 
         return noise_model
 
@@ -52,7 +65,7 @@ class BaseNoiseModel(ABC):
 
         noise_model.add_all_qubit_quantum_error(
             error,
-            ["x", "sx", "rz"],
+            self.SINGLE_QUBIT_GATES,
         )
 
     def _add_two_qubit_error(self, noise_model: NoiseModel):
@@ -63,18 +76,29 @@ class BaseNoiseModel(ABC):
 
         noise_model.add_all_qubit_quantum_error(
             error,
-            ["cx"],
+            self.TWO_QUBIT_GATES,
         )
 
     def _add_readout_error(self, noise_model: NoiseModel):
         error = ReadoutError(
             [
-                [self.measure, self.reset],
-                [self.reset, self.measure],
+                [1 - self.measure, self.measure],
+                [self.measure, 1 - self.measure],
             ]
         )
 
         noise_model.add_all_qubit_readout_error(error)
+
+    def _add_reset_error(self, noise_model: NoiseModel):
+            error = pauli_error([
+                ("X", self.reset),
+                ("I", 1 - self.reset),
+            ])
+
+            noise_model.add_all_qubit_quantum_error(
+                error,
+                ["reset"],
+            )
 
     def _add_idle_error(self, noise_model: NoiseModel):
         error = depolarizing_error(
@@ -86,3 +110,18 @@ class BaseNoiseModel(ABC):
             error,
             ["id"],
         )
+
+    def _add_custom_gate_errors(self, noise_model):
+        """Apply gate-specific error probabilities."""
+
+        for gate, probability in self.noisy_gates.items():
+
+            if gate in self.TWO_QUBIT_GATES:
+                error = depolarizing_error(probability, 2)
+            else:
+                error = depolarizing_error(probability, 1)
+
+            noise_model.add_all_qubit_quantum_error(
+                error,
+                [gate],
+            )

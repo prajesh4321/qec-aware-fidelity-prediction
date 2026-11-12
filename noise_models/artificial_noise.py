@@ -1,11 +1,12 @@
-from .noise import *
+from noise_models.base_noise_model import BaseNoiseModel
 
-class ArtificialNoise(NoiseModel):
+
+class ArtificialNoise(BaseNoiseModel):
     
     @staticmethod
-    def SI1000(p: float) -> 'NoiseModel':
+    def SI1000(p: float) -> 'BaseNoiseModel':
         """superconducting inspired noise model"""
-        return NoiseModel(
+        return BaseNoiseModel(
             sq=p / 10,
             tq = p,
             idle=p / 10,
@@ -19,9 +20,9 @@ class ArtificialNoise(NoiseModel):
         )
     
     @staticmethod
-    def constant(p: float) -> 'NoiseModel':
+    def constant(p: float) -> 'BaseNoiseModel':
         """uniform noise model"""
-        return NoiseModel(
+        return BaseNoiseModel(
             sq=p,
             tq=p,
             idle=p,
