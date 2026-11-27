@@ -113,15 +113,15 @@ class BaseNoiseModel(ABC):
 
     def _add_custom_gate_errors(self, noise_model):
         """Apply gate-specific error probabilities."""
+        if self.noisy_gates:
+            for gate, probability in self.noisy_gates.items():
 
-        for gate, probability in self.noisy_gates.items():
+                if gate in self.TWO_QUBIT_GATES:
+                    error = depolarizing_error(probability, 2)
+                else:
+                    error = depolarizing_error(probability, 1)
 
-            if gate in self.TWO_QUBIT_GATES:
-                error = depolarizing_error(probability, 2)
-            else:
-                error = depolarizing_error(probability, 1)
-
-            noise_model.add_all_qubit_quantum_error(
-                error,
-                [gate],
-            )
+                noise_model.add_all_qubit_quantum_error(
+                    error,
+                    [gate],
+                )
